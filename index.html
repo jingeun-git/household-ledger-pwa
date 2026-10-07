@@ -116,6 +116,7 @@ function householdStats(tx,ym){
   const expense=sumBy(inYm,t=>t.type==="expense");
   return {income,expense,balance:income-expense};
 }
+function acctLast4(a){ const d=String((a&&a.acctNo)||"").replace(/\D/g,""); return d.slice(-4); }
 function accountAlloc(tx,ym,accountId){
   const inYm=txInYm(tx,ym).filter(t=>t.type==="expense");
   const variableAlloc=sumBy(inYm,t=>t.kind==="variable"&&(t.allocAccountId?t.allocAccountId:t.payAccountId)===accountId);
@@ -1069,7 +1070,9 @@ function AllocView({data,ym,setYm}){
             {accRows.map(r=>(<tr key={r.a.id} style={{borderTop:"1px solid #f1f5f9"}}>
               <td style={{padding:"7px 6px",color:INK.primary}}>
                 <div style={{display:"flex",alignItems:"center",gap:6}}><ColorDot color={r.a.color||PRIMARY}/>{r.a.bank}{r.a.note?` (${r.a.note})`:""}</div>
-                {r.owner&&<div style={{fontSize:10,color:INK.muted,marginLeft:14}}>{r.owner.name}</div>}
+                {(r.owner||acctLast4(r.a))&&<div style={{fontSize:10,color:INK.muted,marginLeft:14}}>
+                  {r.owner?r.owner.name:""}{acctLast4(r.a)&&<span style={{marginLeft:r.owner?6:0,fontVariantNumeric:"tabular-nums"}}>({acctLast4(r.a)})</span>}
+                </div>}
               </td>
               <td style={{padding:"7px 6px",textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{fmtNum(r.variableAlloc)}</td>
               <td style={{padding:"7px 6px",textAlign:"right",fontVariantNumeric:"tabular-nums",color:INK.muted}}>{fmtNum(r.fixedAlloc)}</td>
@@ -1144,8 +1147,8 @@ function SettingsView({data}){
       XLSX.utils.book_append_sheet(wb,ws,"카테고리");
     }
     if(expSel.accounts){
-      const head=["구성원","은행","비고"];
-      const aoa=[head,...accounts.map(a=>[members.find(m=>m.id===a.memberId)?.name||"",a.bank,a.note||""])];
+      const head=["구성원","은행","계좌번호","비고"];
+      const aoa=[head,...accounts.map(a=>[members.find(m=>m.id===a.memberId)?.name||"",a.bank,a.acctNo||"",a.note||""])];
       const ws=XLSX.utils.aoa_to_sheet(aoa); styleHeader(ws,head);
       XLSX.utils.book_append_sheet(wb,ws,"계좌");
     }
@@ -1178,16 +1181,19 @@ function SettingsView({data}){
 
       {section==="accounts"&&<Card>
         <CardHead title="계좌" sub="구성원별 은행·계좌 — 지출 입력 시 결제계좌·고정지출 배분계좌로 사용. ▲▼로 표시 순서 변경" right={<button onClick={addAccount} style={btnFlat}>＋ 추가</button>}/>
-        {accounts.map((a,idx)=>(<div key={a.id} style={{display:"grid",gridTemplateColumns:"auto 32px 100px 1fr 1fr auto",gap:8,alignItems:"center",marginBottom:8}}>
+        <div style={hScrollSt}><div style={{minWidth:560}}>
+        {accounts.map((a,idx)=>(<div key={a.id} style={{display:"grid",gridTemplateColumns:"auto 32px 100px 1fr 1.2fr 1fr auto",gap:8,alignItems:"center",marginBottom:8}}>
           <ReorderBtns onUp={()=>setAccounts(moveItem(accounts,idx,-1))} onDown={()=>setAccounts(moveItem(accounts,idx,1))} disabledUp={idx===0} disabledDown={idx===accounts.length-1}/>
           <input type="color" value={a.color||PRIMARY} onChange={e=>setAccounts(accounts.map(x=>x.id===a.id?{...x,color:e.target.value}:x))} style={{width:32,height:32,border:"none",borderRadius:8,cursor:"pointer"}}/>
           <select style={inputSt} value={a.memberId} onChange={e=>setAccounts(accounts.map(x=>x.id===a.id?{...x,memberId:e.target.value}:x))}>
             {members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
           <input style={inputSt} placeholder="은행/카드사" value={a.bank} onChange={e=>setAccounts(accounts.map(x=>x.id===a.id?{...x,bank:e.target.value}:x))}/>
+          <input style={inputSt} placeholder="계좌번호" value={a.acctNo||""} onChange={e=>setAccounts(accounts.map(x=>x.id===a.id?{...x,acctNo:e.target.value}:x))}/>
           <input style={inputSt} placeholder="비고(용도)" value={a.note} onChange={e=>setAccounts(accounts.map(x=>x.id===a.id?{...x,note:e.target.value}:x))}/>
           <span onClick={()=>setAccounts(accounts.filter(x=>x.id!==a.id))} style={{cursor:"pointer",color:"#cbd5e1"}}>✕</span>
         </div>))}
+        </div></div>
       </Card>}
 
       {section==="categories"&&<Card>
